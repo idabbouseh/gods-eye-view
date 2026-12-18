@@ -106,7 +106,7 @@ test('the complete Realtime tool payload pins the manifest-generated layer relea
     // and clarifies kind="region" vs kind="radius" and sortBy field names.
     // run_workflow adds one tool, then areaId and buffer_km.
     // find_imagery adds beforeDate: an earlier day beside the pick (A/B).
-    'd98b6cebe2c7db1061d09959a4c2d3e117b2d59e449daf87f6c550395afb7791',
+    '8a6f541624852b5e2caac88f7a7b36a64e502b1ac1966fd4454a64a09904407f',
   );
 });
 

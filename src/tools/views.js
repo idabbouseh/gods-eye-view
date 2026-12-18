@@ -1,5 +1,5 @@
 /**
- * Suggested views: the God's Eye View view that shows a tool's answer, and
+ * Suggested views: the A4Sight view that shows a tool's answer, and
  * the link that opens it when the app's address is known.
  */
 
