@@ -37,7 +37,7 @@ const retryText = (seconds) =>
   seconds ? `try again in about ${seconds} s` : 'try again later';
 const OPENAQ_TERMS_URL = 'https://docs.openaq.org/about/terms';
 const US_AQI_NOTE =
-  "Computed by God's Eye View from each station's recent concentrations, as the Air quality layer does; not an official reading.";
+  "Computed by A4Sight from each station's recent concentrations, as the Air quality layer does; not an official reading.";
 
 function providerFailure(error, entry) {
   const network = entry?.network || 'The air-quality provider';
@@ -45,7 +45,7 @@ function providerFailure(error, entry) {
     case 'no_key':
       return new ToolError(
         'unavailable',
-        `${network} needs its API key configured on the God's Eye View server`,
+        `${network} needs its API key configured on the A4Sight server`,
       );
     case 'key_rejected':
     case 'access_denied':
@@ -80,7 +80,7 @@ export const getAirQuality = defineTool({
   name: 'get_air_quality',
   title: 'Air quality stations',
   description:
-    "Air-quality monitoring stations in an area, nearest first, each with the US AQI God's Eye View " +
+    "Air-quality monitoring stations in an area, nearest first, each with the US AQI A4Sight " +
     'computes from its recent concentrations (as the Air quality layer does), its category, leading pollutant, ' +
     'observation time, network and licences, and for an unrated station why each pollutant was left out. ' +
     'Reads OpenAQ through the app server, which needs an OpenAQ key. ' +

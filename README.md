@@ -1,3 +1,9 @@
+> **A4Sight** is A4 Labs' version of this project. It is based on
+> [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view) by Bilawal
+> Sidhu, used under the MIT License (see [LICENSE](LICENSE)). A4Sight is not
+> affiliated with or endorsed by the original authors. "God's Eye View" is a
+> trademark of its owner. The original README follows.
+
 <div align="center">
 
 # 🌐 God's Eye View
