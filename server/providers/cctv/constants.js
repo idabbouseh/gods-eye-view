@@ -137,6 +137,66 @@ export const FLORIDA_ANCHORS = [
   { lat: 26.7153, lon: -80.0534 }, // West Palm Beach
   { lat: 30.4213, lon: -87.2169 }, // Pensacola (panhandle)
 ];
+/**
+ * Illinois / Travel Midwest "Gateway" traffic cameras: one keyless, public
+ * ArcGIS FeatureServer published by IDOT (item 8a885da2…, CC BY-SA 2.0). It is
+ * the statewide list IDOT, the Illinois Tollway (ISTHA) and the collar counties
+ * (Lake, DuPage, Kane) all feed into — ~3,900 camera-direction rows, most of
+ * them in the Chicago metro. Frames are stills on the Gateway's two image
+ * hosts; rows on any other host (e.g. a neighbouring Iowa DOT camera the feed
+ * carries) are dropped by the pin.
+ */
+export const ILLINOIS_CCTV_URL =
+  'https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/TrafficCamerasTM_Public/FeatureServer/0/query';
+/** The only origins an Illinois frame may come from (prefix-pinned). */
+export const ILLINOIS_IMAGE_ORIGINS = [
+  'https://cctv.travelmidwest.com/snapshots/',
+  'https://www.lakecountypassage.com/snapshots/',
+];
+/** High enough that every Chicago-metro camera (~2,700) is served before the
+ * shared catalog cap; downstate is trimmed first by the anchors below. */
+export const DEFAULT_ILLINOIS_MAX_SOURCES = 3000;
+/** Byte cap per catalog page (1,000 rows, ~400 KiB measured). */
+export const ILLINOIS_MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+/** Catalog page ceiling: 40 pages covers the whole layer at 1,000 rows a page. */
+export const ILLINOIS_MAX_CATALOG_PAGES = 40;
+/** Chicago metro anchors so the Loop and every collar county sort ahead of
+ * downstate under the shared round-robin cap. */
+export const ILLINOIS_ANCHORS = [
+  { lat: 41.8781, lon: -87.6298 }, // Chicago Loop
+  { lat: 42.3636, lon: -87.8448 }, // Waukegan (Lake County)
+  { lat: 41.7508, lon: -88.1535 }, // Naperville (DuPage)
+  { lat: 41.7606, lon: -88.3201 }, // Aurora (Kane)
+  { lat: 41.525, lon: -88.0817 }, // Joliet (Will)
+];
+/** Agency segment of a Gateway camera id -> operator label shown in the panel. */
+export const ILLINOIS_PROVIDERS = Object.freeze({
+  'IL-IDOTD1': 'IDOT District 1',
+  'IL-IDOTD2': 'IDOT District 2',
+  'IL-IDOTD3': 'IDOT District 3',
+  'IL-IDOTD4': 'IDOT District 4',
+  'IL-IDOTD5': 'IDOT District 5',
+  'IL-IDOTD6': 'IDOT District 6',
+  'IL-IDOTD7': 'IDOT District 7',
+  'IL-IDOTD8': 'IDOT District 8',
+  'IL-IDOTD9': 'IDOT District 9',
+  'IL-ISTHA': 'Illinois Tollway',
+  'IL-LAKECOUNTY': 'Lake County',
+  'IL-DUPAGECOUNTY': 'DuPage County',
+  'IL-KANECOUNTY': 'Kane County',
+});
+/** Compass codes in the Gateway `direction=` param, as headings in degrees.
+ * `NONE` and any other value carry no single facing and fall to the id hash. */
+export const ILLINOIS_DIRECTION_HEADINGS = Object.freeze({
+  N: 0,
+  NE: 45,
+  E: 90,
+  SE: 135,
+  S: 180,
+  SW: 225,
+  W: 270,
+  NW: 315,
+});
 /** TfL JamCams: one keyless list endpoint; frames live on a public S3 bucket. */
 export const TFL_JAMCAM_URL = 'https://api.tfl.gov.uk/Place/Type/JamCam';
 export const TFL_IMAGE_ORIGIN =

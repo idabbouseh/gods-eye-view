@@ -63,6 +63,14 @@ import {
   FLORIDA_ANCHORS,
   FLORIDA_MAX_CATALOG_BYTES,
   FLORIDA_MAX_CATALOG_PAGES,
+  ILLINOIS_CCTV_URL,
+  ILLINOIS_IMAGE_ORIGINS,
+  DEFAULT_ILLINOIS_MAX_SOURCES,
+  ILLINOIS_ANCHORS,
+  ILLINOIS_MAX_CATALOG_BYTES,
+  ILLINOIS_MAX_CATALOG_PAGES,
+  ILLINOIS_PROVIDERS,
+  ILLINOIS_DIRECTION_HEADINGS,
   CATALONIA_CAMERAS_URL,
   CATALONIA_MAX_CATALOG_BYTES,
   CATALONIA_IMAGE_HOSTS,
@@ -157,6 +165,7 @@ import {
   isLikelyNswCoordinate,
   isLikelyCalgaryCoordinate,
   isLikelyFloridaCoordinate,
+  isLikelyIllinoisCoordinate,
   isLikelyCataloniaCoordinate,
   isLikelyIcelandCoordinate,
   decodeNumericEntities,
@@ -3793,6 +3802,211 @@ export async function loadFloridaSourcesFromOpenData() {
   } catch (error) {
     console.warn(
       '[CCTV] Florida camera download error:',
+      error?.message || error,
+    );
+    return [];
+  }
+}
+
+/** Pin an Illinois frame URL to one of the Gateway's two image origins, or
+ * null. Mirrors `pinnedCameraUrl` but accepts a small allow-list of prefixes
+ * (IDOT/Tollway cameras on travelmidwest, Lake County on lakecountypassage). */
+function pinnedIllinoisUrl(raw) {
+  for (const origin of ILLINOIS_IMAGE_ORIGINS) {
+    const pinned = pinnedCameraUrl(raw, origin);
+    if (pinned) return pinned;
+  }
+  return null;
+}
+
+/**
+ * Stable id for an Illinois camera: the Gateway's own `id=` segment (e.g.
+ * `IL-IDOTD1-KE14`) plus its facing, so a camera that publishes several
+ * directions keeps one source per direction. Returns null when the agency id
+ * cannot be read.
+ *
+ * @param {string} imgPath - The row's `ImgPath` (`…/showCamera?id=…&direction=…`).
+ * @param {string} direction - The row's compass code (E, NW, NONE, …).
+ * @returns {?string}
+ */
+export function illinoisCameraId(imgPath, direction) {
+  let rawId;
+  try {
+    rawId = new URL(String(imgPath)).searchParams.get('id');
+  } catch {
+    return null;
+  }
+  const slug = String(rawId || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (!slug) return null;
+  const dir = String(direction || 'none')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${slug}-${dir || 'none'}`;
+}
+
+/**
+ * One TrafficCamerasTM feature -> one catalog source, or null.
+ *
+ * Drops rows outside Illinois, rows whose frame is not on a pinned Gateway
+ * image origin (so a neighbouring Iowa DOT camera the feed carries is
+ * excluded), and malformed rows. The heading comes from the `direction=`
+ * param; `NONE`/unknown falls to the shared id-hash fallback at low
+ * confidence, like the other poseless packs.
+ *
+ * @param {object} feature - One FeatureServer feature (`attributes` + `geometry`).
+ * @returns {?object}
+ */
+export function illinoisCameraToSource(feature) {
+  const a = feature?.attributes;
+  if (!a || typeof a !== 'object') return null;
+
+  const lat = toFiniteNumber(a.y ?? feature?.geometry?.y);
+  const lon = toFiniteNumber(a.x ?? feature?.geometry?.x);
+  if (!isLikelyIllinoisCoordinate(lat, lon)) return null;
+
+  const imageUrl = pinnedIllinoisUrl(a.SnapShot);
+  if (!imageUrl) return null;
+
+  let direction = '';
+  try {
+    direction = new URL(String(a.ImgPath)).searchParams.get('direction') || '';
+  } catch {
+    /* id parse below handles a bad ImgPath */
+  }
+  const cameraId = illinoisCameraId(a.ImgPath, direction);
+  if (!cameraId) return null;
+
+  const agency = String(cameraId.split('-').slice(0, 2).join('-'));
+  const provider =
+    ILLINOIS_PROVIDERS[agency.toUpperCase()] || 'Illinois DOT (Travel Midwest)';
+
+  const heading =
+    ILLINOIS_DIRECTION_HEADINGS[String(direction).trim().toUpperCase()];
+  const hasHeading = Number.isFinite(heading);
+
+  return {
+    id: cameraId,
+    name: String(a.CameraLocation || '').trim() || `Illinois ${cameraId}`,
+    city: 'Illinois',
+    cityId: 'illinois',
+    provider,
+    credit: provider,
+    lat,
+    lon,
+    headingDeg: hasHeading ? heading : fallbackHeadingFromId(cameraId),
+    headingConfidence: hasHeading ? 'high' : 'low',
+    pitchDeg: hasHeading ? -20 : -18,
+    fovDeg: hasHeading ? 52 : 44,
+    rangeM: hasHeading ? 200 : 145,
+    mountHeightM: hasHeading ? 10 : 8,
+    groundElevationM: 180, // Chicago-region prior; the client's ground snap corrects.
+    feedType: 'image',
+    url: imageUrl,
+    snapshotUrl: imageUrl,
+    sourceKind: 'illinois-open-data',
+    license:
+      'Illinois DOT / Travel Midwest Gateway (CC BY-SA 2.0), per camera operator terms',
+  };
+}
+
+/**
+ * Fetch the Illinois / Travel Midwest Gateway cameras, keyless: an ArcGIS
+ * FeatureServer paged up to 1,000 rows at a time, ordered by the layer's object
+ * id so offsets are stable. Paging follows `exceededTransferLimit` and advances
+ * by the rows each page returned. Frames are stills on the Gateway's two image
+ * hosts. A redirect on any page drops the pack; any other failed page keeps the
+ * rows already read. Chicago-metro cameras are kept first (ILLINOIS_ANCHORS).
+ *
+ * @returns {Promise<Array<object>>} Normalized camera source objects.
+ */
+export async function loadIllinoisSourcesFromOpenData() {
+  try {
+    const cameras = [];
+    const seen = new Set();
+    const pageSize = 1000;
+    let offset = 0;
+    for (let page = 0; ; page += 1) {
+      if (page >= ILLINOIS_MAX_CATALOG_PAGES) {
+        console.warn(
+          `[CCTV] Illinois catalog stopped at the ${ILLINOIS_MAX_CATALOG_PAGES}-page ceiling; the catalog may be incomplete`,
+        );
+        break;
+      }
+      const url = `${ILLINOIS_CCTV_URL}?where=1%3D1&outFields=ImgPath,CameraLocation,SnapShot,x,y&orderByFields=OBJECTID&returnGeometry=true&outSR=4326&f=json&resultRecordCount=${pageSize}&resultOffset=${offset}`;
+      let resp;
+      try {
+        resp = await fetch(url, {
+          headers: { Accept: 'application/json' },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(CCTV_SOURCE_FETCH_TIMEOUT_MS),
+        });
+      } catch (error) {
+        console.warn(
+          '[CCTV] Illinois catalog page failed:',
+          error?.message || error,
+        );
+        break;
+      }
+      const discard = async () => {
+        try {
+          await resp.body?.cancel();
+        } catch {
+          /* no-op */
+        }
+      };
+      if (resp.status >= 300 && resp.status < 400) {
+        console.warn(
+          '[CCTV] Illinois catalog redirected; redirects are not followed',
+        );
+        await discard();
+        return [];
+      }
+      if (!resp.ok) {
+        console.warn('[CCTV] Illinois camera download failed:', resp.status);
+        await discard();
+        break;
+      }
+      let body;
+      try {
+        body = await readResponseJsonCapped(resp, ILLINOIS_MAX_CATALOG_BYTES);
+      } catch (error) {
+        console.warn(
+          '[CCTV] Illinois catalog page unreadable:',
+          error?.message || error,
+        );
+        break;
+      }
+      const feats = Array.isArray(body?.features) ? body.features : [];
+      for (const feature of feats) {
+        const camera = illinoisCameraToSource(feature);
+        if (!camera || seen.has(camera.id)) continue;
+        seen.add(camera.id);
+        cameras.push(camera);
+      }
+      if (body?.exceededTransferLimit !== true || feats.length === 0) break;
+      offset += feats.length;
+    }
+
+    const maxRaw = Number(
+      process.env.CCTV_ILLINOIS_MAX_SOURCES || DEFAULT_ILLINOIS_MAX_SOURCES,
+    );
+    const maxCount = Number.isFinite(maxRaw)
+      ? Math.max(8, Math.min(6000, Math.floor(maxRaw)))
+      : DEFAULT_ILLINOIS_MAX_SOURCES;
+    const prioritized = prioritizeSources(cameras, maxCount, ILLINOIS_ANCHORS);
+    console.log(
+      `[CCTV] Loaded Illinois camera sources: ${cameras.length} (using nearest ${prioritized.length})`,
+    );
+    return prioritized;
+  } catch (error) {
+    console.warn(
+      '[CCTV] Illinois camera download error:',
       error?.message || error,
     );
     return [];
