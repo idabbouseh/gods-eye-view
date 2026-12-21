@@ -367,6 +367,14 @@ export const DATA_CREDITS = [
       "any other use needs FDOT's express written consent",
   },
   {
+    key: 'illinois-cctv',
+    html:
+      'Traffic cameras (Illinois): Illinois Department of Transportation via ' +
+      '<a href="https://travelmidwest.com/" target="_blank" rel="noopener">Travel Midwest Gateway</a> ' +
+      '(<a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>); ' +
+      'collar-county cameras (Lake, DuPage, Kane) and the Illinois Tollway are named in the camera label',
+  },
+  {
     key: 'catalonia-cctv',
     html:
       'CCTV cameras &amp; frames (Catalonia): ' +

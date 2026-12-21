@@ -36,6 +36,7 @@ import {
   loadNycSourcesFromOpenData,
   loadTorontoSourcesFromOpenData,
   loadFloridaSourcesFromOpenData,
+  loadIllinoisSourcesFromOpenData,
   loadHoustonSourcesFromOpenData,
   loadA22SourcesFromOpenDataHub,
 } from './sources.js';
@@ -179,6 +180,14 @@ const LIVE_PACKS = [
     name: 'florida',
     enabled: () => envOptIn('CCTV_FLORIDA_ENABLED'),
     load: loadFloridaSourcesFromOpenData,
+  },
+  {
+    // Illinois / Travel Midwest Gateway cameras (IDOT, Tollway, collar
+    // counties), CC BY-SA 2.0 — shareable, so on by default like the other
+    // open-licence packs. Chicago-metro cameras are kept first.
+    name: 'illinois',
+    enabled: () => envEnabled('CCTV_ILLINOIS_ENABLED'),
+    load: loadIllinoisSourcesFromOpenData,
   },
   {
     name: 'taiwan',

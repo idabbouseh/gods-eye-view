@@ -373,6 +373,19 @@ export function isLikelyFloridaCoordinate(lat, lon) {
   );
 }
 
+/** Illinois statewide, Cairo to the Wisconsin line, with slack at each edge.
+ * The west edge stops short of the Mississippi so neighbouring Iowa/Missouri
+ * cameras the Gateway feed carries are excluded even before the host pin. */
+export function isLikelyIllinoisCoordinate(lat, lon) {
+  return (
+    isPlausibleLatLon(lat, lon) &&
+    lat >= 36.9 &&
+    lat <= 42.55 &&
+    lon >= -91.6 &&
+    lon <= -87.0
+  );
+}
+
 /** New York City's five boroughs, with slack for the harbor and city line. */
 export function isLikelyNycCoordinate(lat, lon) {
   return (
